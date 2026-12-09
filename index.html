@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Jogo de Dama</title>
+    <style>
+      button, [role="button"] { min-height: 2.25rem; }
+      * { box-sizing: border-box; }
+      :root{
+        --bg:#e9edf1;
+        --bg-2:#dde3e9;
+        --text:#1a222c;
+        --muted:#5b6b7d;
+        --card:#ffffff;
+        --border:#cbd5de;
+        --accent:#1b6b4a;
+        --accent-text:#ffffff;
+        --board-frame:#3e2723;
+        --board-frame-2:#5d4037;
+        --sq-light:#f1d9b3;
+        --sq-dark:#a67c52;
+        --sq-light-hover:#f6e3c0;
+        --sq-dark-hover:#b3895e;
+        --highlight:#1b6b4a;
+        --dot:rgba(27,107,74,.85);
+        --capture-ring:#c0392b;
+        --white-piece:#fdfdf8;
+        --white-border:#b8b0a0;
+        --white-inner:#e8e2d4;
+        --black-piece:#23262b;
+        --black-border:#0e0f12;
+        --black-inner:#3a3e46;
+        --shadow:0 18px 40px rgba(20,30,45,.18), 0 4px 12px rgba(20,30,45,.12);
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#12161c;
+          --bg-2:#0e1217;
+          --text:#eef2f6;
+          --muted:#9fb0c2;
+          --card:#1c232e;
+          --border:#2e3a49;
+          --accent:#2ea36f;
+          --board-frame:#241a16;
+          --board-frame-2:#33241e;
+          --shadow:0 18px 40px rgba(0,0,0,.5), 0 4px 12px rgba(0,0,0,.4);
+        }
+      }
+      html,body{height:100%;}
+      body{
+        margin:0;
+        font-family: Georgia, "Times New Roman", serif;
+        background: radial-gradient(1200px 600px at 50% -10%, var(--bg-2), var(--bg));
+        color:var(--text);
+        padding: 20px 16px max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        display:flex;
+        justify-content:center;
+      }
+      .wrap{
+        width:100%;
+        max-width:560px;
+        display:flex;
+        flex-direction:column;
+        align-items:center;
+        gap:16px;
+      }
+      /* Top bar */
+      .topbar{
+        width:100%;
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:12px;
+      }
+      .turn{
+        display:flex;
+        align-items:center;
+        gap:10px;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        font-size:15px;
+        font-weight:600;
+        letter-spacing:.01em;
+      }
+      .turn-dot{
+        width:28px;height:28px;border-radius:50%;flex:0 0 auto;
+        border:2px solid rgba(0,0,0,.15);
+        box-shadow: inset 0 -3px 0 rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.2);
+      }
+      .turn-dot.w{ background: radial-gradient(circle at 35% 30%, #fff, #e9e2d2); }
+      .turn-dot.b{ background: radial-gradient(circle at 35% 30%, #4a4f58, #17191d); border-color: rgba(255,255,255,.15);}
+      .status-text{ line-height:1.2; }
+      .status-sub{
+        display:block;
+        font-weight:400;
+        font-size:13px;
+        color:var(--muted);
+        margin-top:2px;
+      }
+      .btn{
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        font-size:14px;
+        font-weight:600;
+        border:1px solid var(--border);
+        background:var(--card);
+        color:var(--text);
+        padding:9px 16px;
+        border-radius:999px;
+        cursor:pointer;
+        white-space:nowrap;
+      }
+      .btn:active{ transform:scale(.97); }
+      .btn-primary{
+        background:var(--accent);
+        color:var(--accent-text);
+        border-color:transparent;
+      }
+
+      /* Captured trays */
+      .trays{
+        width:100%;
+        display:flex;
+        justify-content:space-between;
+        gap:12px;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      }
+      .tray{
+        flex:1;
+        display:flex;
+        align-items:center;
+        gap:8px;
+        min-height:36px;
+        padding:6px 10px;
+        background:var(--card);
+        border:1px solid var(--border);
+        border-radius:12px;
+        font-size:13px;
+        color:var(--muted);
+      }
+      .tray strong{ color:var(--text); font-size:14px; }
+      .mini-pieces{ display:flex; flex-wrap:wrap; gap:3px; margin-left:2px; }
+      .mini{
+        width:16px;height:16px;border-radius:50%;
+      }
+      .mini.w{ background:#f5f1e6; border:1.5px solid #b8b0a0; }
+      .mini.b{ background:#23262b; border:1.5px solid #0e0f12; }
+
+      /* Board */
+      .board-frame{
+        width:min(92vw, 520px);
+        aspect-ratio:1/1;
+        background: linear-gradient(145deg, var(--board-frame-2), var(--board-frame));
+        padding: clamp(10px, 2.5vw, 16px);
+        border-radius:18px;
+        box-shadow: var(--shadow);
+      }
+      .board{
+        width:100%; height:100%;
+        display:grid;
+        grid-template-columns: repeat(8, 1fr);
+        grid-template-rows: repeat(8, 1fr);
+        border-radius:8px;
+        overflow:hidden;
+        border:2px solid rgba(0,0,0,.35);
+        touch-action: manipulation;
+        user-select:none;
+        -webkit-user-select:none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .sq{
+        position:relative;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        cursor:default;
+        border:0;
+        padding:0;
+        margin:0;
+        background:none;
+        min-height:0;
+      }
+      .sq.light{ background:var(--sq-light); }
+      .sq.dark{ background:var(--sq-dark); }
+      .sq.playable{ cursor:pointer; }
+      .sq.selected{ box-shadow: inset 0 0 0 3px var(--highlight), inset 0 0 0 6px rgba(255,255,255,.35); z-index:1; }
+      .sq.lastmove{ filter: brightness(1.08) saturate(1.1); }
+      .sq.target::after{
+        content:"";
+        width:34%; height:34%;
+        border-radius:50%;
+        background:var(--dot);
+        opacity:.9;
+        box-shadow:0 1px 4px rgba(0,0,0,.25);
+        pointer-events:none;
+      }
+      .sq.capture-target::after{
+        content:"";
+        position:absolute;
+        inset:6%;
+        border-radius:50%;
+        background:transparent;
+        border:3px solid var(--capture-ring);
+        width:auto;height:auto;
+        opacity:1;
+        box-shadow:none;
+      }
+      .piece{
+        width:78%; height:78%;
+        max-width:52px; max-height:52px;
+        border-radius:50%;
+        display:flex; align-items:center; justify-content:center;
+        position:relative;
+        pointer-events:none;
+        transition: transform .15s ease;
+      }
+      .sq.selected .piece{ transform:scale(1.08); }
+      .piece.w{
+        background: radial-gradient(circle at 32% 28%, #ffffff, #ece5d3 70%, #ddd3ba);
+        border:2px solid var(--white-border);
+        box-shadow: 0 3px 6px rgba(0,0,0,.35), inset 0 -4px 0 rgba(0,0,0,.08), inset 0 2px 3px rgba(255,255,255,.9);
+        color:#8a7d5f;
+      }
+      .piece.b{
+        background: radial-gradient(circle at 32% 28%, #4b505a, #23262b 65%, #14161a);
+        border:2px solid var(--black-border);
+        box-shadow: 0 3px 6px rgba(0,0,0,.45), inset 0 -4px 0 rgba(0,0,0,.35), inset 0 2px 3px rgba(255,255,255,.18);
+        color:#e8c874;
+      }
+      .piece::before{
+        content:"";
+        position:absolute;
+        inset:18%;
+        border-radius:50%;
+        border:1.5px solid currentColor;
+        opacity:.28;
+      }
+      .piece .crown{
+        font-size: clamp(14px, 4.5vw, 22px);
+        line-height:1;
+        position:relative;
+        z-index:1;
+        filter: drop-shadow(0 1px 1px rgba(0,0,0,.2));
+      }
+      .piece.w .crown{ color:#b9973f; }
+      .piece.b .crown{ color:#e8c874; }
+      .piece.must-capture{
+        box-shadow: 0 0 0 3px rgba(192,57,43,.55), 0 3px 6px rgba(0,0,0,.35);
+      }
+
+      /* Footer / winner */
+      .hint{
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        font-size:13.5px;
+        color:var(--muted);
+        text-align:center;
+        line-height:1.5;
+        max-width:440px;
+        margin:0;
+      }
+      .winner{
+        width:100%;
+        display:none;
+        align-items:center;
+        justify-content:space-between;
+        gap:12px;
+        background:var(--card);
+        border:1px solid var(--border);
+        border-radius:14px;
+        padding:12px 14px;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      }
+      .winner.show{ display:flex; }
+      .winner strong{ font-size:16px; display:block; }
+      .winner span{ font-size:13px; color:var(--muted); }
+
+      .legend{
+        display:flex; gap:16px; flex-wrap:wrap; justify-content:center;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        font-size:12.5px; color:var(--muted);
+      }
+      .legend span{ display:inline-flex; align-items:center; gap:6px; }
+      .legend i{ width:10px;height:10px;border-radius:50%;display:inline-block; }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="topbar">
+        <div class="turn" aria-live="polite">
+          <div class="turn-dot w" id="turnDot"></div>
+          <div class="status-text">
+            <span id="turnLabel">Vez das Brancas</span>
+            <span class="status-sub" id="turnSub">Toque numa peça para mover</span>
+          </div>
+        </div>
+        <button class="btn" id="restartBtn" type="button">↺ Novo jogo</button>
+      </div>
+
+      <div class="trays" aria-label="Peças capturadas">
+        <div class="tray">
+          <strong>Brancas</strong> <span id="scoreW">12 peças</span>
+          <div class="mini-pieces" id="capturedByW" title="Pretas capturadas pelas Brancas"></div>
+        </div>
+        <div class="tray" style="justify-content:flex-end; text-align:right;">
+          <div class="mini-pieces" id="capturedByB" title="Brancas capturadas pelas Pretas"></div>
+          <span id="scoreB">12 peças</span> <strong>Pretas</strong>
+        </div>
+      </div>
+
+      <div class="board-frame">
+        <div class="board" id="board" role="grid" aria-label="Tabuleiro de dama 8 por 8"></div>
+      </div>
+
+      <div class="winner" id="winnerBox">
+        <div>
+          <strong id="winnerTitle">Brancas venceram!</strong>
+          <span id="winnerSub">Fim de jogo</span>
+        </div>
+        <button class="btn btn-primary" id="playAgainBtn" type="button">Jogar de novo</button>
+      </div>
+
+      <p class="hint">Captura é obrigatória quando disponível. Ao capturar, se puder capturar de novo com a mesma peça, continue. Quem chegar ao outro lado vira <strong>dama</strong> e pode andar para trás também.</p>
+
+      <div class="legend">
+        <span><i style="background:var(--dot)"></i> movimento possível</span>
+        <span><i style="background:transparent;border:2px solid var(--capture-ring)"></i> captura</span>
+        <span>♛ dama</span>
+      </div>
+    </main>
+
+    <script>
+      (function(){
+        var boardEl = document.getElementById('board');
+        var turnDot = document.getElementById('turnDot');
+        var turnLabel = document.getElementById('turnLabel');
+        var turnSub = document.getElementById('turnSub');
+        var scoreW = document.getElementById('scoreW');
+        var scoreB = document.getElementById('scoreB');
+        var capturedByWEl = document.getElementById('capturedByW');
+        var capturedByBEl = document.getElementById('capturedByB');
+        var winnerBox = document.getElementById('winnerBox');
+        var winnerTitle = document.getElementById('winnerTitle');
+        var winnerSub = document.getElementById('winnerSub');
+
+        var board = [];
+        var turn = 'w'; // w = brancas (embaixo), b = pretas (em cima)
+        var selected = null; // {r,c}
+        var legalForSelected = []; // moves for selected
+        var forcedPiece = null; // during multi-capture chain
+        var lastMove = null; // {from:{r,c}, to:{r,c}}
+        var gameOver = false;
+
+        function inBounds(r,c){ return r>=0 && r<8 && c>=0 && c<8; }
+        function opponent(color){ return color==='w' ? 'b' : 'w'; }
+        function dirsFor(piece){
+          if(piece.king) return [[-1,-1],[-1,1],[1,-1],[1,1]];
+          if(piece.color==='w') return [[-1,-1],[-1,1]];
+          return [[1,-1],[1,1]];
+        }
+        function allDirs(){ return [[-1,-1],[-1,1],[1,-1],[1,1]]; }
+
+        function movesFor(r,c, capturesOnly){
+          var piece = board[r][c];
+          if(!piece) return [];
+          var moves = [];
+          var dirs = capturesOnly ? allDirs() : dirsFor(piece);
+          // Captures: can capture in all diagonal directions for men in Brazilian/simple? 
+          // Keep simple: men capture forward and backward (Brazilian rule), move only forward.
+          // So captures always check all 4 dirs.
+          var capDirs = allDirs();
+          for(var i=0;i<capDirs.length;i++){
+            var dr=capDirs[i][0], dc=capDirs[i][1];
+            var mr=r+dr, mc=c+dc, lr=r+dr*2, lc=c+dc*2;
+            if(inBounds(lr,lc) && inBounds(mr,mc)){
+              var mid = board[mr][mc];
+              if(mid && mid.color!==piece.color && !board[lr][lc]){
+                moves.push({from:{r:r,c:c}, to:{r:lr,c:lc}, capture:{r:mr,c:mc}, isCapture:true});
+              }
+            }
+          }
+          if(capturesOnly) return moves;
+          if(moves.length) return moves; // if this piece can capture, only captures (handled also globally)
+          // normal moves
+          for(var j=0;j<dirs.length;j++){
+            var nr=r+dirs[j][0], nc=c+dirs[j][1];
+            if(inBounds(nr,nc) && !board[nr][nc]){
+              moves.push({from:{r:r,c:c}, to:{r:nr,c:nc}, isCapture:false});
+            }
+          }
+          return moves;
+        }
+
+        function capturesForColor(color){
+          var all=[];
+          for(var r=0;r<8;r++) for(var c=0;c<8;c++){
+            var p=board[r][c];
+            if(p && p.color===color){
+              var caps = movesFor(r,c,true);
+              for(var k=0;k<caps.length;k++) all.push(caps[k]);
+            }
+          }
+          return all;
+        }
+        function allMovesForColor(color){
+          var caps = capturesForColor(color);
+          if(caps.length) return caps;
+          var all=[];
+          for(var r=0;r<8;r++) for(var c=0;c<8;c++){
+            var p=board[r][c];
+            if(p && p.color===color){
+              var ms = movesFor(r,c,false);
+              // movesFor already returns only captures if that piece has one, but global rule already covered
+              for(var k=0;k<ms.length;k++) if(!ms[k].isCapture) all.push(ms[k]);
+            }
+          }
+          return all;
+        }
+        function countPieces(color){
+          var n=0;
+          for(var r=0;r<8;r++) for(var c=0;c<8;c++) if(board[r][c] && board[r][c].color===color) n++;
+          return n;
+        }
+
+        function init(){
+          board = Array.from({length:8}, function(){ return Array(8).fill(null); });
+          for(var r=0;r<3;r++){
+            for(var c=0;c<8;c++) if((r+c)%2===1) board[r][c]={color:'b', king:false};
+          }
+          for(var r2=5;r2<8;r2++){
+            for(var c2=0;c2<8;c2++) if((r2+c2)%2===1) board[r2][c2]={color:'w', king:false};
+          }
+          turn='w'; selected=null; legalForSelected=[]; forcedPiece=null; lastMove=null; gameOver=false;
+          render();
+        }
+
+        function currentLegalMoves(){
+          if(forcedPiece){
+            return movesFor(forcedPiece.r, forcedPiece.c, true);
+          }
+          return allMovesForColor(turn);
+        }
+
+        function selectPiece(r,c){
+          var legal = currentLegalMoves();
+          var mine = legal.filter(function(m){ return m.from.r===r && m.from.c===c; });
+          if(!mine.length){ selected=null; legalForSelected=[]; render(); return; }
+          selected={r:r,c:c};
+          legalForSelected=mine;
+          render();
+        }
+
+        function doMove(move){
+          var piece = board[move.from.r][move.from.c];
+          board[move.from.r][move.from.c]=null;
+          board[move.to.r][move.to.c]=piece;
+          lastMove={from:move.from, to:move.to};
+          if(move.isCapture){
+            board[move.capture.r][move.capture.c]=null;
+          }
+          // Promotion
+          var promoted=false;
+          if(!piece.king && ((piece.color==='w' && move.to.r===0) || (piece.color==='b' && move.to.r===7))){
+            piece.king=true; promoted=true;
+          }
+          selected=null; legalForSelected=[];
+
+          if(move.isCapture && !promoted){
+            var nextCaps = movesFor(move.to.r, move.to.c, true);
+            if(nextCaps.length){
+              forcedPiece={r:move.to.r, c:move.to.c};
+              selected={r:move.to.r, c:move.to.c};
+              legalForSelected=nextCaps;
+              render();
+              turnSub.textContent='Captura de novo com a mesma peça';
+              return;
+            }
+          }
+          forcedPiece=null;
+          turn = opponent(turn);
+          checkEnd();
+          render();
+        }
+
+        function checkEnd(){
+          var w = countPieces('w'), b = countPieces('b');
+          var moves = allMovesForColor(turn);
+          if(w===0 || b===0 || moves.length===0){
+            gameOver=true;
+            var winner = (b===0 || (turn==='b' && moves.length===0)) ? 'w' : 'b';
+            // if current player has no moves, opponent wins
+            if(moves.length===0 && w>0 && b>0) winner = opponent(turn);
+            if(w===0) winner='b';
+            if(b===0) winner='w';
+            winnerTitle.textContent = winner==='w' ? 'Brancas venceram!' : 'Pretas venceram!';
+            winnerSub.textContent = moves.length===0 && w>0 && b>0 ? 'O adversário ficou sem movimentos.' : 'Todas as peças adversárias foram capturadas.';
+            winnerBox.classList.add('show');
+          } else {
+            winnerBox.classList.remove('show');
+          }
+        }
+
+        function handleClick(r,c){
+          if(gameOver) return;
+          // If clicked a target destination
+          if(selected){
+            for(var i=0;i<legalForSelected.length;i++){
+              if(legalForSelected[i].to.r===r && legalForSelected[i].to.c===c){
+                doMove(legalForSelected[i]);
+                return;
+              }
+            }
+          }
+          var p = board[r][c];
+          if(p && p.color===turn){
+            if(forcedPiece && !(forcedPiece.r===r && forcedPiece.c===c)) return;
+            if(selected && selected.r===r && selected.c===c){
+              if(!forcedPiece){ selected=null; legalForSelected=[]; render(); }
+              return;
+            }
+            selectPiece(r,c);
+          } else {
+            if(!forcedPiece){ selected=null; legalForSelected=[]; render(); }
+          }
+        }
+
+        function render(){
+          // header
+          turnDot.className = 'turn-dot ' + turn;
+          turnLabel.textContent = turn==='w' ? 'Vez das Brancas' : 'Vez das Pretas';
+          if(!gameOver){
+            if(forcedPiece) turnSub.textContent='Captura de novo com a mesma peça';
+            else {
+              var caps = capturesForColor(turn);
+              turnSub.textContent = caps.length ? 'Captura obrigatória — peça destacada' : 'Toque numa peça para mover';
+            }
+          } else {
+            turnSub.textContent='Fim de jogo';
+          }
+          var wCount = countPieces('w'), bCount = countPieces('b');
+          scoreW.textContent = wCount + (wCount===1?' peça':' peças');
+          scoreB.textContent = bCount + (bCount===1?' peça':' peças');
+          capturedByWEl.innerHTML='';
+          for(var i=0;i<12-bCount;i++){ var s=document.createElement('span'); s.className='mini b'; capturedByWEl.appendChild(s); }
+          capturedByBEl.innerHTML='';
+          for(var j=0;j<12-wCount;j++){ var s2=document.createElement('span'); s2.className='mini w'; capturedByBEl.appendChild(s2); }
+
+          // legal moves for must-capture highlighting
+          var legal = gameOver ? [] : currentLegalMoves();
+          var mustCaptureSet = {};
+          var capsExist = capturesForColor(turn).length>0 && !forcedPiece;
+          if(capsExist){
+            legal.forEach(function(m){ mustCaptureSet[m.from.r+','+m.from.c]=true; });
+          }
+          if(forcedPiece) mustCaptureSet[forcedPiece.r+','+forcedPiece.c]=true;
+
+          boardEl.innerHTML='';
+          for(var r=0;r<8;r++){
+            for(var c=0;c<8;c++){
+              (function(r,c){
+                var isDark = (r+c)%2===1;
+                var btn=document.createElement('button');
+                btn.type='button';
+                btn.className='sq '+(isDark?'dark':'light');
+                btn.setAttribute('role','gridcell');
+                btn.setAttribute('aria-label', 'Casa '+(c+1)+','+(8-r));
+                if(lastMove && ((lastMove.from.r===r&&lastMove.from.c===c)||(lastMove.to.r===r&&lastMove.to.c===c))) btn.classList.add('lastmove');
+                if(selected && selected.r===r && selected.c===c) btn.classList.add('selected');
+                // target?
+                var isTarget=false, isCaptureTarget=false;
+                if(selected){
+                  for(var k=0;k<legalForSelected.length;k++){
+                    if(legalForSelected[k].to.r===r && legalForSelected[k].to.c===c){
+                      isTarget=true; if(legalForSelected[k].isCapture) isCaptureTarget=true;
+                    }
+                  }
+                }
+                if(isTarget) btn.classList.add(isCaptureTarget?'capture-target':'target');
+                var piece = board[r][c];
+                if(piece || isTarget) btn.classList.add('playable');
+                if(piece){
+                  var p=document.createElement('div');
+                  p.className='piece '+piece.color;
+                  if(mustCaptureSet[r+','+c] && piece.color===turn) p.classList.add('must-capture');
+                  if(piece.king){
+                    var crown=document.createElement('span');
+                    crown.className='crown';
+                    crown.textContent='♛';
+                    p.appendChild(crown);
+                  }
+                  btn.appendChild(p);
+                  btn.setAttribute('aria-label', (piece.color==='w'?'Branca':'Preta')+(piece.king?' dama':'')+' em '+(c+1)+','+(8-r));
+                }
+                btn.addEventListener('click', function(){ handleClick(r,c); });
+                boardEl.appendChild(btn);
+              })(r,c);
+            }
+          }
+        }
+
+        document.getElementById('restartBtn').addEventListener('click', init);
+        document.getElementById('playAgainBtn').addEventListener('click', function(){ winnerBox.classList.remove('show'); init(); });
+
+        init();
+      })();
+    </script>
+  </body>
+</html>
