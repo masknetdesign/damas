@@ -640,17 +640,12 @@
   }
   function apiGet(params){
     var qs = Object.keys(params).map(function(k){
-      return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]);
+      var v = params[k];
+      if(v !== null && typeof v === "object") v = JSON.stringify(v);
+      return encodeURIComponent(k) + "=" + encodeURIComponent(v);
     }).join("&");
     return fetch(sheetsUrl() + (sheetsUrl().indexOf("?")>=0 ? "&" : "?") + qs, { method:"GET" })
       .then(function(r){ return r.json(); });
-  }
-  function apiPost(payload){
-    return fetch(sheetsUrl(), {
-      method:"POST",
-      headers:{ "Content-Type":"text/plain;charset=utf-8" },
-      body: JSON.stringify(payload)
-    }).then(function(r){ return r.json(); });
   }
 
   function setSync(ok, msg){
@@ -687,7 +682,7 @@
     var payload = { acao:"atualizar", codigo: roomCode, estado: buildState() };
     if(jogadaEntry) payload.jogada = jogadaEntry;
     syncBusy = true;
-    return apiPost(payload).then(function(res){
+    return apiGet(payload).then(function(res){
       syncBusy = false;
       if(res && res.ok){ setSync(true, roomInfoText()); }
       else { setSync(false, "A planilha recusou a jogada. Confira se o script novo está implantado."); }
@@ -990,7 +985,7 @@
     render();
     setStatus("Sala <strong>" + roomCode + "</strong> criada. Enviando para a planilha…");
     seq++;
-    apiPost({ acao:"criar", codigo: roomCode, estado: buildState() }).then(function(res){
+    apiGet({ acao:"criar", codigo: roomCode, estado: buildState() }).then(function(res){
       if(res && res.ok){
         setSync(true, roomInfoText());
         setStatus("Sala criada! Passe o código <strong>" + roomCode + "</strong> para o adversário e aguarde ele entrar.");
@@ -1015,7 +1010,7 @@
     var name = myName() || "Jogador 2";
     roomCode = code;
     setStatus("Procurando a sala <strong>" + code + "</strong> na planilha…");
-    apiPost({ acao:"entrar", codigo: code, nome: name }).then(function(res){
+    apiGet({ acao:"entrar", codigo: code, nome: name }).then(function(res){
       if(res && res.ok && res.estado){
         myColor = res.cor || 'black';
         mode = 'online';
